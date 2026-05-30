@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Airbnb NYC — Intelligence Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a26;
+    --border: rgba(255,255,255,0.06);
+    --red: #FF3B5C;
+    --orange: #FF7A30;
+    --gold: #FFD166;
+    --teal: #06D6A0;
+    --blue: #118AB2;
+    --purple: #9B5DE5;
+    --text: #F0EEF5;
+    --muted: #6E6E8A;
+    --accent: #FF3B5C;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,59,92,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,59,92,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Glow orbs */
+  .orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.15;
+    animation: drift 18s ease-in-out infinite;
+  }
+  .orb1 { width: 600px; height: 600px; background: var(--red); top: -200px; left: -200px; }
+  .orb2 { width: 500px; height: 500px; background: var(--blue); bottom: -200px; right: -100px; animation-delay: -9s; }
+  .orb3 { width: 300px; height: 300px; background: var(--gold); top: 50%; left: 50%; animation-delay: -4s; }
+
+  @keyframes drift {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    33% { transform: translate(40px, -30px) scale(1.05); }
+    66% { transform: translate(-20px, 30px) scale(0.95); }
+  }
+
+  /* Header */
+  header {
+    position: relative;
+    z-index: 10;
+    padding: 32px 40px 24px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(255,59,92,0.08) 0%, transparent 100%);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .logo-area { display: flex; align-items: center; gap: 16px; }
+
+  .logo-icon {
+    width: 48px; height: 48px;
+    background: linear-gradient(135deg, var(--red), var(--orange));
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px;
+    box-shadow: 0 0 30px rgba(255,59,92,0.4);
+    animation: pulse-glow 3s ease-in-out infinite;
+  }
+
+  @keyframes pulse-glow {
+    0%, 100% { box-shadow: 0 0 30px rgba(255,59,92,0.4); }
+    50% { box-shadow: 0 0 50px rgba(255,59,92,0.7), 0 0 100px rgba(255,59,92,0.2); }
+  }
+
+  h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 26px;
+    color: var(--text);
+    letter-spacing: -0.5px;
+  }
+
+  h1 span { color: var(--red); font-style: italic; }
+
+  .header-meta {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    line-height: 1.8;
+  }
+
+  .badge {
+    display: inline-block;
+    background: rgba(255,59,92,0.15);
+    border: 1px solid rgba(255,59,92,0.3);
+    color: var(--red);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    text-transform: uppercase;
+  }
+
+  /* Filter bar */
+  .filter-bar {
+    position: relative;
+    z-index: 10;
+    padding: 16px 40px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .filter-label {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-right: 4px;
+  }
+
+  .filter-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 7px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+  }
+
+  .filter-btn:hover { border-color: rgba(255,59,92,0.4); color: var(--text); }
+  .filter-btn.active {
+    background: rgba(255,59,92,0.15);
+    border-color: var(--red);
+    color: var(--red);
+    box-shadow: 0 0 15px rgba(255,59,92,0.15);
+  }
+
+  /* Main layout */
+  main {
+    position: relative;
+    z-index: 10;
+    padding: 32px 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    max-width: 1600px;
+    margin: 0 auto;
+  }
+
+  /* KPI Strip */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 16px;
+  }
+
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px 20px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s, border-color 0.2s;
+    cursor: default;
+  }
+
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent-color, var(--red));
+    opacity: 0.7;
+  }
+
+  .kpi-card:hover { transform: translateY(-3px); border-color: rgba(255,255,255,0.12); }
+
+  .kpi-icon {
+    font-size: 20px;
+    margin-bottom: 12px;
+    display: block;
+  }
+
+  .kpi-value {
+    font-family: 'DM Serif Display', serif;
+    font-size: 30px;
+    color: var(--text);
+    letter-spacing: -1px;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+
+  .kpi-label {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--teal);
+    margin-top: 6px;
+  }
+
+  /* Chart grid */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+  .grid-1-2 { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; }
+  .grid-2-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+
+  /* Chart card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s;
+  }
+
+  .card:hover { transform: translateY(-2px); }
+
+  .card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    gap: 12px;
+  }
+
+  .card-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 16px;
+    color: var(--text);
+    line-height: 1.3;
+  }
+
+  .card-subtitle {
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .card-tag {
+    font-size: 9px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 4px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+
+  .tag-red { background: rgba(255,59,92,0.12); color: var(--red); border: 1px solid rgba(255,59,92,0.2); }
+  .tag-teal { background: rgba(6,214,160,0.12); color: var(--teal); border: 1px solid rgba(6,214,160,0.2); }
+  .tag-gold { background: rgba(255,209,102,0.12); color: var(--gold); border: 1px solid rgba(255,209,102,0.2); }
+  .tag-purple { background: rgba(155,93,229,0.12); color: var(--purple); border: 1px solid rgba(155,93,229,0.2); }
+  .tag-blue { background: rgba(17,138,178,0.12); color: var(--blue); border: 1px solid rgba(17,138,178,0.2); }
+
+  .chart-wrap { position: relative; }
+  .chart-wrap canvas { max-height: 280px; }
+
+  /* Insight pills */
+  .insight {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--surface2);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 14px;
+    line-height: 1.5;
+  }
+
+  .insight-icon { font-size: 14px; flex-shrink: 0; }
+  .insight strong { color: var(--text); }
+
+  /* Heatmap table */
+  .heatmap-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .heatmap-table th {
+    text-align: left;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--border);
+    font-weight: 400;
+  }
+  .heatmap-table td { padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.03); }
+  .heatmap-table tr:last-child td { border-bottom: none; }
+  .heatmap-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .heat-cell {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  /* Gauge */
+  .gauge-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .gauge-item { text-align: center; padding: 16px; background: var(--surface2); border-radius: 12px; border: 1px solid var(--border); }
+  .gauge-value { font-family: 'DM Serif Display', serif; font-size: 28px; color: var(--text); }
+  .gauge-bar { height: 4px; background: var(--border); border-radius: 2px; margin: 8px 0; overflow: hidden; }
+  .gauge-fill { height: 100%; border-radius: 2px; transition: width 1s ease; }
+  .gauge-label { font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+
+  /* Top hoods */
+  .hood-list { display: flex; flex-direction: column; gap: 8px; }
+  .hood-item { display: flex; align-items: center; gap: 12px; }
+  .hood-rank {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    font-size: 10px;
+    color: var(--muted);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .hood-name { font-size: 12px; color: var(--text); flex: 1; }
+  .hood-bar-wrap { width: 100px; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .hood-bar { height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--red), var(--orange)); }
+  .hood-price { font-size: 12px; color: var(--gold); white-space: nowrap; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--surface2); border-radius: 3px; }
+
+  /* Responsive */
+  @media (max-width: 1100px) {
+    .kpi-strip { grid-template-columns: repeat(3, 1fr); }
+    .grid-2, .grid-3, .grid-1-2, .grid-2-1 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 700px) {
+    main { padding: 20px 16px; }
+    header { padding: 20px 16px; }
+    .filter-bar { padding: 12px 16px; }
+    .kpi-strip { grid-template-columns: 1fr 1fr; }
+    h1 { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<header>
+  <div class="logo-area">
+    <div class="logo-icon">🏙️</div>
+    <div>
+      <h1>Airbnb <span>NYC</span> Intelligence</h1>
+      <div class="header-meta">102,050 Listings · New York City · All 5 Boroughs</div>
+    </div>
+  </div>
+  <div style="text-align:right">
+    <div class="badge">Live Dashboard</div>
+    <div class="header-meta" style="margin-top:6px">Powered by 25 data dimensions</div>
+  </div>
+</header>
+
+<div class="filter-bar">
+  <span class="filter-label">Filter by Borough</span>
+  <button class="filter-btn active" onclick="filterBorough('all', this)">All NYC</button>
+  <button class="filter-btn" onclick="filterBorough('Manhattan', this)">Manhattan</button>
+  <button class="filter-btn" onclick="filterBorough('Brooklyn', this)">Brooklyn</button>
+  <button class="filter-btn" onclick="filterBorough('Queens', this)">Queens</button>
+  <button class="filter-btn" onclick="filterBorough('Bronx', this)">Bronx</button>
+  <button class="filter-btn" onclick="filterBorough('Staten Island', this)">Staten Island</button>
+</div>
+
+<main>
+
+  <!-- KPI Strip -->
+  <div class="kpi-strip">
+    <div class="kpi-card" style="--accent-color: #FF3B5C">
+      <span class="kpi-icon">🏠</span>
+      <div class="kpi-value" id="kpi-listings">102,050</div>
+      <div class="kpi-label">Total Listings</div>
+      <div class="kpi-sub" id="kpi-listings-sub">↑ NYC Market</div>
+    </div>
+    <div class="kpi-card" style="--accent-color: #FFD166">
+      <span class="kpi-icon">💰</span>
+      <div class="kpi-value" id="kpi-price">$625</div>
+      <div class="kpi-label">Avg Nightly Price</div>
+      <div class="kpi-sub" id="kpi-price-sub">+$125 Service Fee</div>
+    </div>
+    <div class="kpi-card" style="--accent-color: #06D6A0">
+      <span class="kpi-icon">⭐</span>
+      <div class="kpi-value" id="kpi-reviews">27.5</div>
+      <div class="kpi-label">Avg Reviews/Listing</div>
+      <div class="kpi-sub" id="kpi-reviews-sub">Reviews as demand signal</div>
+    </div>
+    <div class="kpi-card" style="--accent-color: #118AB2">
+      <span class="kpi-icon">👤</span>
+      <div class="kpi-value" id="kpi-hosts">102K</div>
+      <div class="kpi-label">Unique Hosts</div>
+      <div class="kpi-sub" id="kpi-hosts-sub">62% Personal hosts</div>
+    </div>
+    <div class="kpi-card" style="--accent-color: #9B5DE5">
+      <span class="kpi-icon">📅</span>
+      <div class="kpi-value" id="kpi-avail">140</div>
+      <div class="kpi-label">Avg Days Available</div>
+      <div class="kpi-sub" id="kpi-avail-sub">38% of year</div>
+    </div>
+  </div>
+
+  <!-- Row 1: Borough map + Room types -->
+  <div class="grid-2">
+
+    <!-- Borough breakdown -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Borough Market Share</div>
+          <div class="card-subtitle">Listings distribution across NYC</div>
+        </div>
+        <span class="card-tag tag-red">Supply</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="boroughChart"></canvas>
+      </div>
+      <div class="insight">
+        <span class="insight-icon">🔥</span>
+        <span><strong>Manhattan + Brooklyn</strong> control 83% of all NYC Airbnb listings — Queens is the dark horse at 13% with highest avg reviews.</span>
+      </div>
+    </div>
+
+    <!-- Room types -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Room Type Distribution</div>
+          <div class="card-subtitle">What hosts are actually offering</div>
+        </div>
+        <span class="card-tag tag-teal">Inventory</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="roomTypeChart"></canvas>
+      </div>
+      <div class="insight">
+        <span class="insight-icon">💡</span>
+        <span><strong>Entire homes</strong> are 52% of supply but Hotel rooms command the <strong>highest avg price ($666/night)</strong>.</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Row 2: Price distribution + Top neighbourhoods -->
+  <div class="grid-2-1">
+
+    <!-- Price distribution -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Price Range Distribution</div>
+          <div class="card-subtitle">How listings spread across price bands</div>
+        </div>
+        <span class="card-tag tag-gold">Pricing</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="priceDistChart"></canvas>
+      </div>
+      <div class="insight">
+        <span class="insight-icon">📊</span>
+        <span>Price is <strong>surprisingly uniform</strong> — nearly equal listings in every bracket above $200. The market has no dominant sweet spot.</span>
+      </div>
+    </div>
+
+    <!-- Top neighbourhoods -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Top 10 Priciest Neighbourhoods</div>
+          <div class="card-subtitle">Avg nightly rate by area</div>
+        </div>
+        <span class="card-tag tag-gold">Pricing</span>
+      </div>
+      <div class="hood-list" id="hoodList"></div>
+    </div>
+
+  </div>
+
+  <!-- Row 3: Reviews + Cancellation + Host Category -->
+  <div class="grid-3">
+
+    <!-- Review rating distribution -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Review Star Ratings</div>
+          <div class="card-subtitle">Guest satisfaction spread</div>
+        </div>
+        <span class="card-tag tag-teal">Quality</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="reviewChart"></canvas>
+      </div>
+      <div class="insight">
+        <span class="insight-icon">⚠️</span>
+        <span><strong>9% of listings</strong> have only 1-star reviews — a hidden quality risk in this market.</span>
+      </div>
+    </div>
+
+    <!-- Cancellation policy -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Cancellation Policy Split</div>
+          <div class="card-subtitle">Host risk posture</div>
+        </div>
+        <span class="card-tag tag-purple">Policy</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="cancelChart"></canvas>
+      </div>
+      <div class="insight">
+        <span class="insight-icon">⚖️</span>
+        <span>Policies are <strong>perfectly balanced</strong> at ~33% each — no dominant strategy, guests have real choices.</span>
+      </div>
+    </div>
+
+    <!-- Host category -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Host Category Breakdown</div>
+          <div class="card-subtitle">Who's running these listings</div>
+        </div>
+        <span class="card-tag tag-blue">Hosts</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="hostCatChart"></canvas>
+      </div>
+      <div class="insight">
+        <span class="insight-icon">🏢</span>
+        <span><strong>Enterprise + Pro hosts</strong> are only 7.6% but likely dominate revenue per listing.</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Row 4: Availability + Bookability -->
+  <div class="grid-2">
+
+    <!-- Availability distribution -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Listing Availability Distribution</div>
+          <div class="card-subtitle">Days available per year</div>
+        </div>
+        <span class="card-tag tag-blue">Availability</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="availChart"></canvas>
+      </div>
+      <div class="insight">
+        <span class="insight-icon">🌟</span>
+        <span><strong>24,995 listings</strong> (25%) are available almost all year (270-365 days) — prime commercial operators dominating supply.</span>
+      </div>
+    </div>
+
+    <!-- Instant bookable + Borough avg price comparison -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Borough Performance Matrix</div>
+          <div class="card-subtitle">Price vs Reviews vs Availability</div>
+        </div>
+        <span class="card-tag tag-red">Comparison</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="boroughRadarChart"></canvas>
+      </div>
+      <div class="insight">
+        <span class="insight-icon">🏆</span>
+        <span><strong>Staten Island</strong> leads in availability & reviews but has the smallest market. <strong>Queens</strong> punches above its weight.</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Row 5: Heatmap Price by Borough x Room Type -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Price Heatmap — Borough × Room Type</div>
+        <div class="card-subtitle">Avg nightly price matrix across all segments</div>
+      </div>
+      <span class="card-tag tag-gold">Price Intelligence</span>
+    </div>
+    <table class="heatmap-table" id="heatmapTable">
+      <thead>
+        <tr>
+          <th>Borough</th>
+          <th>Entire Home/Apt</th>
+          <th>Private Room</th>
+          <th>Shared Room</th>
+          <th>Hotel Room</th>
+        </tr>
+      </thead>
+      <tbody id="heatmapBody"></tbody>
+    </table>
+    <div class="insight" style="margin-top:16px">
+      <span class="insight-icon">🎯</span>
+      <span><strong>Brooklyn Hotel Rooms</strong> at $712/night are the surprising premium segment. Staten Island shared rooms at $716 may reflect data anomalies worth investigating.</span>
+    </div>
+  </div>
+
+  <!-- Row 6: Instant Bookable Gauge -->
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Instant Book Adoption</div>
+          <div class="card-subtitle">Frictionless booking vs approval required</div>
+        </div>
+        <span class="card-tag tag-teal">UX</span>
+      </div>
+      <div class="gauge-grid">
+        <div class="gauge-item">
+          <div class="gauge-value" style="color: var(--teal)">49.7%</div>
+          <div class="gauge-bar"><div class="gauge-fill" style="width: 49.7%; background: var(--teal)"></div></div>
+          <div class="gauge-label">Instant Book ✓</div>
+        </div>
+        <div class="gauge-item">
+          <div class="gauge-value" style="color: var(--muted)">50.2%</div>
+          <div class="gauge-bar"><div class="gauge-fill" style="width: 50.2%; background: var(--muted)"></div></div>
+          <div class="gauge-label">Approval Required</div>
+        </div>
+      </div>
+      <div class="insight" style="margin-top:16px">
+        <span class="insight-icon">⚡</span>
+        <span>Market is perfectly split — <strong>50/50 instant vs approval</strong>. Instant booking tends to increase bookings by 25%+ on average.</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Key Market Insights</div>
+          <div class="card-subtitle">What the data is really saying</div>
+        </div>
+        <span class="card-tag tag-purple">Intelligence</span>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px; margin-top:4px;">
+        <div class="insight">
+          <span class="insight-icon">🔥</span>
+          <span>With avg price at <strong>$625/night</strong>, NYC Airbnb is positioned as a <strong>premium market</strong> — not budget travel.</span>
+        </div>
+        <div class="insight">
+          <span class="insight-icon">📍</span>
+          <span><strong>Queens has the highest avg reviews</strong> (33.6) despite lower listing count — indicating higher guest satisfaction.</span>
+        </div>
+        <div class="insight">
+          <span class="insight-icon">🏗️</span>
+          <span>Construction years are <strong>evenly spread 2003-2022</strong> — no era dominates; mixed vintage inventory.</span>
+        </div>
+        <div class="insight">
+          <span class="insight-icon">💸</span>
+          <span>Service fees average <strong>$125</strong> — adding 20% on top of the listed price. Total cost matters.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ============ DATA ============
+const data = {
+  boroughs: {
+    labels: ['Manhattan', 'Brooklyn', 'Queens', 'Bronx', 'Staten Island'],
+    counts: [43567, 41641, 13198, 2695, 949],
+    avgPrice: [622.65, 626.53, 630.20, 627.89, 623.95],
+    avgReviews: [24.1, 28.5, 33.6, 31.7, 35.8],
+    avgAvail: [140.4, 128.3, 160.4, 177.6, 196.8]
+  },
+  roomTypes: {
+    labels: ['Entire Home/Apt', 'Private Room', 'Shared Room', 'Hotel Room'],
+    counts: [53427, 46300, 2208, 115],
+    avgPrices: [625.23, 624.95, 634.90, 666.39]
+  },
+  priceBuckets: {
+    labels: ['<$200', '$200-400', '$400-600', '$600-800', '$800-1000', '$1000+'],
+    counts: [13103, 17511, 18054, 18006, 17565, 17743]
+  },
+  topHoods: [
+    { name: 'New Dorp', price: 1045 },
+    { name: 'Chelsea, Staten Is.', price: 1042 },
+    { name: 'Fort Wadsworth', price: 1024 },
+    { name: 'Little Neck', price: 817.75 },
+    { name: 'Jamaica Hills', price: 812.90 },
+    { name: 'Shore Acres', price: 805.14 },
+    { name: 'Arden Heights', price: 804.89 },
+    { name: 'Midland Beach', price: 796.18 },
+    { name: 'Mill Basin', price: 775.14 },
+    { name: 'Riverdale', price: 768.74 }
+  ],
+  reviews: { labels: ['⭐ 1 Star','⭐⭐ 2 Stars','⭐⭐⭐ 3 Stars','⭐⭐⭐⭐ 4 Stars','⭐⭐⭐⭐⭐ 5 Stars'], counts: [9184, 22969, 23448, 23199, 23250] },
+  cancel: { labels: ['Moderate', 'Flexible', 'Strict'], counts: [34185, 33938, 33927] },
+  hostCat: { labels: ['Personal', 'Intermediate', 'Pro', 'Enterprise'], counts: [63433, 30885, 4106, 3626] },
+  avail: { labels: ['Very Low\n(0-30d)', 'Low\n(30-90d)', 'Medium\n(90-180d)', 'High\n(180-270d)', 'Always\n(270-365d)'], counts: [10413, 15585, 14874, 11856, 24995] },
+  heatmap: [
+    { borough: 'Bronx', entire: 620.3, private: 634.5, shared: 605.7, hotel: null },
+    { borough: 'Brooklyn', entire: 627.1, private: 625.6, shared: 634.4, hotel: 711.7 },
+    { borough: 'Manhattan', entire: 623.3, private: 620.6, shared: 633.6, hotel: 681.9 },
+    { borough: 'Queens', entire: 627.0, private: 631.8, shared: 645.2, hotel: 433.3 },
+    { borough: 'Staten Island', entire: 642.2, private: 602.1, shared: 715.6, hotel: null }
+  ]
+};
+
+// Current filter
+let currentBorough = 'all';
+
+// ============ COLORS ============
+const COLORS = {
+  red: '#FF3B5C', orange: '#FF7A30', gold: '#FFD166',
+  teal: '#06D6A0', blue: '#118AB2', purple: '#9B5DE5',
+  muted: '#6E6E8A'
+};
+
+const BOROUGH_COLORS = ['#FF3B5C','#FF7A30','#FFD166','#06D6A0','#9B5DE5'];
+const CHART_DEFAULTS = {
+  color: '#F0EEF5',
+  plugins: {
+    legend: { labels: { color: '#6E6E8A', font: { family: 'DM Mono', size: 11 }, padding: 16, boxWidth: 12 } },
+    tooltip: {
+      backgroundColor: '#1a1a26',
+      borderColor: 'rgba(255,255,255,0.1)',
+      borderWidth: 1,
+      titleColor: '#F0EEF5',
+      bodyColor: '#6E6E8A',
+      titleFont: { family: 'DM Mono', size: 11 },
+      bodyFont: { family: 'DM Mono', size: 11 },
+      padding: 12
+    }
+  },
+  scales: {
+    x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6E6E8A', font: { family: 'DM Mono', size: 10 } } },
+    y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6E6E8A', font: { family: 'DM Mono', size: 10 } } }
+  }
+};
+
+// ============ CHARTS ============
+
+// 1. Borough doughnut
+const boroughChart = new Chart(document.getElementById('boroughChart'), {
+  type: 'doughnut',
+  data: {
+    labels: data.boroughs.labels,
+    datasets: [{
+      data: data.boroughs.counts,
+      backgroundColor: BOROUGH_COLORS,
+      borderColor: '#111118',
+      borderWidth: 3,
+      hoverBorderWidth: 0
+    }]
+  },
+  options: {
+    cutout: '68%',
+    plugins: { ...CHART_DEFAULTS.plugins, legend: { ...CHART_DEFAULTS.plugins.legend, position: 'right' } },
+    animation: { animateRotate: true, duration: 1200 }
+  }
+});
+
+// 2. Room type horizontal bar
+const roomTypeChart = new Chart(document.getElementById('roomTypeChart'), {
+  type: 'bar',
+  data: {
+    labels: data.roomTypes.labels,
+    datasets: [
+      { label: 'Listing Count', data: data.roomTypes.counts, backgroundColor: [COLORS.red, COLORS.orange, COLORS.gold, COLORS.purple], borderRadius: 6, yAxisID: 'y' },
+      { label: 'Avg Price ($)', data: data.roomTypes.avgPrices, type: 'line', borderColor: COLORS.teal, backgroundColor: 'transparent', pointBackgroundColor: COLORS.teal, pointRadius: 5, yAxisID: 'y1', tension: 0.4 }
+    ]
+  },
+  options: {
+    ...CHART_DEFAULTS,
+    plugins: { ...CHART_DEFAULTS.plugins },
+    scales: {
+      x: CHART_DEFAULTS.scales.x,
+      y: { ...CHART_DEFAULTS.scales.y, position: 'left', title: { display: true, text: 'Count', color: '#6E6E8A', font: {family:'DM Mono',size:10} } },
+      y1: { ...CHART_DEFAULTS.scales.y, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Avg Price ($)', color: COLORS.teal, font: {family:'DM Mono',size:10} } }
+    }
+  }
+});
+
+// 3. Price distribution
+const priceDistChart = new Chart(document.getElementById('priceDistChart'), {
+  type: 'bar',
+  data: {
+    labels: data.priceBuckets.labels,
+    datasets: [{
+      label: 'Listings',
+      data: data.priceBuckets.counts,
+      backgroundColor: data.priceBuckets.counts.map((_, i) => {
+        const colors = [COLORS.blue, COLORS.teal, COLORS.gold, COLORS.orange, COLORS.red, COLORS.purple];
+        return colors[i];
+      }),
+      borderRadius: 8,
+      borderSkipped: false
+    }]
+  },
+  options: { ...CHART_DEFAULTS, plugins: { ...CHART_DEFAULTS.plugins, legend: { display: false } } }
+});
+
+// 4. Review stars
+const reviewChart = new Chart(document.getElementById('reviewChart'), {
+  type: 'bar',
+  data: {
+    labels: ['1★', '2★', '3★', '4★', '5★'],
+    datasets: [{
+      label: 'Listings',
+      data: data.reviews.counts,
+      backgroundColor: ['#FF3B5C','#FF7A30','#FFD166','#06D6A0','#06D6A0'],
+      borderRadius: 6,
+      borderSkipped: false
+    }]
+  },
+  options: { ...CHART_DEFAULTS, plugins: { ...CHART_DEFAULTS.plugins, legend: { display: false } } }
+});
+
+// 5. Cancellation pie
+const cancelChart = new Chart(document.getElementById('cancelChart'), {
+  type: 'doughnut',
+  data: {
+    labels: data.cancel.labels,
+    datasets: [{
+      data: data.cancel.counts,
+      backgroundColor: [COLORS.gold, COLORS.teal, COLORS.red],
+      borderColor: '#111118',
+      borderWidth: 3
+    }]
+  },
+  options: {
+    cutout: '60%',
+    plugins: { ...CHART_DEFAULTS.plugins, legend: { ...CHART_DEFAULTS.plugins.legend, position: 'bottom' } },
+  }
+});
+
+// 6. Host category
+const hostCatChart = new Chart(document.getElementById('hostCatChart'), {
+  type: 'doughnut',
+  data: {
+    labels: data.hostCat.labels,
+    datasets: [{
+      data: data.hostCat.counts,
+      backgroundColor: [COLORS.teal, COLORS.blue, COLORS.orange, COLORS.red],
+      borderColor: '#111118',
+      borderWidth: 3
+    }]
+  },
+  options: {
+    cutout: '60%',
+    plugins: { ...CHART_DEFAULTS.plugins, legend: { ...CHART_DEFAULTS.plugins.legend, position: 'bottom' } },
+  }
+});
+
+// 7. Availability bar
+const availChart = new Chart(document.getElementById('availChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Very Low\n(0-30d)', 'Low\n(30-90d)', 'Medium\n(90-180d)', 'High\n(180-270d)', 'Always\n(270+d)'],
+    datasets: [{
+      label: 'Listings',
+      data: data.avail.counts,
+      backgroundColor: [COLORS.red, COLORS.orange, COLORS.gold, COLORS.teal, COLORS.blue],
+      borderRadius: 8,
+      borderSkipped: false
+    }]
+  },
+  options: { ...CHART_DEFAULTS, plugins: { ...CHART_DEFAULTS.plugins, legend: { display: false } } }
+});
+
+// 8. Borough radar
+const radarChart = new Chart(document.getElementById('boroughRadarChart'), {
+  type: 'radar',
+  data: {
+    labels: ['Listing Count', 'Avg Price', 'Avg Reviews', 'Availability', 'Value Score'],
+    datasets: data.boroughs.labels.map((b, i) => {
+      const maxCounts = [43567, 41641, 13198, 2695, 949];
+      const normalize = (val, max) => (val / max) * 100;
+      return {
+        label: b,
+        data: [
+          normalize(data.boroughs.counts[i], 43567),
+          normalize(data.boroughs.avgPrice[i], 635),
+          normalize(data.boroughs.avgReviews[i], 36),
+          normalize(data.boroughs.avgAvail[i], 200),
+          normalize((data.boroughs.avgReviews[i] * data.boroughs.avgAvail[i]) / data.boroughs.avgPrice[i], 12)
+        ],
+        borderColor: BOROUGH_COLORS[i],
+        backgroundColor: BOROUGH_COLORS[i] + '15',
+        pointBackgroundColor: BOROUGH_COLORS[i],
+        borderWidth: 2,
+        pointRadius: 4
+      };
+    })
+  },
+  options: {
+    plugins: { ...CHART_DEFAULTS.plugins },
+    scales: {
+      r: {
+        grid: { color: 'rgba(255,255,255,0.06)' },
+        angleLines: { color: 'rgba(255,255,255,0.06)' },
+        ticks: { display: false },
+        pointLabels: { color: '#6E6E8A', font: { family: 'DM Mono', size: 10 } }
+      }
+    }
+  }
+});
+
+// ============ TOP HOODS ============
+function renderHoods() {
+  const container = document.getElementById('hoodList');
+  const maxPrice = data.topHoods[0].price;
+  container.innerHTML = data.topHoods.map((h, i) => `
+    <div class="hood-item">
+      <div class="hood-rank">${i+1}</div>
+      <div class="hood-name">${h.name}</div>
+      <div class="hood-bar-wrap">
+        <div class="hood-bar" style="width: ${(h.price/maxPrice*100).toFixed(1)}%"></div>
+      </div>
+      <div class="hood-price">$${Math.round(h.price).toLocaleString()}</div>
+    </div>
+  `).join('');
+}
+renderHoods();
+
+// ============ HEATMAP ============
+function getHeatColor(val, min, max) {
+  if (!val) return { bg: 'rgba(255,255,255,0.03)', text: '#6E6E8A', display: '—' };
+  const pct = (val - min) / (max - min);
+  if (pct > 0.7) return { bg: 'rgba(255,59,92,0.2)', text: '#FF3B5C', display: `$${val.toFixed(0)}` };
+  if (pct > 0.4) return { bg: 'rgba(255,209,102,0.15)', text: '#FFD166', display: `$${val.toFixed(0)}` };
+  return { bg: 'rgba(6,214,160,0.1)', text: '#06D6A0', display: `$${val.toFixed(0)}` };
+}
+
+function renderHeatmap() {
+  const allVals = data.heatmap.flatMap(r => [r.entire, r.private, r.shared, r.hotel].filter(Boolean));
+  const min = Math.min(...allVals), max = Math.max(...allVals);
+  const body = document.getElementById('heatmapBody');
+  body.innerHTML = data.heatmap.map(row => {
+    const cells = [row.entire, row.private, row.shared, row.hotel].map(v => {
+      const c = getHeatColor(v, min, max);
+      return `<td><span class="heat-cell" style="background:${c.bg};color:${c.text}">${c.display}</span></td>`;
+    }).join('');
+    return `<tr><td style="color:var(--text);font-weight:500">${row.borough}</td>${cells}</tr>`;
+  }).join('');
+}
+renderHeatmap();
+
+// ============ FILTER ============
+function filterBorough(borough, btn) {
+  currentBorough = borough;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+
+  const idx = data.boroughs.labels.indexOf(borough);
+  if (borough === 'all') {
+    document.getElementById('kpi-listings').textContent = '102,050';
+    document.getElementById('kpi-listings-sub').textContent = '↑ NYC Market';
+    document.getElementById('kpi-price').textContent = '$625';
+    document.getElementById('kpi-price-sub').textContent = '+$125 Service Fee';
+    document.getElementById('kpi-reviews').textContent = '27.5';
+    document.getElementById('kpi-avail').textContent = '140';
+  } else if (idx >= 0) {
+    const count = data.boroughs.counts[idx].toLocaleString();
+    const price = Math.round(data.boroughs.avgPrice[idx]);
+    const reviews = data.boroughs.avgReviews[idx].toFixed(1);
+    const avail = Math.round(data.boroughs.avgAvail[idx]);
+    const pct = ((data.boroughs.counts[idx]/102050)*100).toFixed(1);
+
+    document.getElementById('kpi-listings').textContent = count;
+    document.getElementById('kpi-listings-sub').textContent = `${pct}% of NYC`;
+    document.getElementById('kpi-price').textContent = `$${price}`;
+    document.getElementById('kpi-price-sub').textContent = 'avg nightly';
+    document.getElementById('kpi-reviews').textContent = reviews;
+    document.getElementById('kpi-avail').textContent = avail;
+  }
+}
+
+// Animate gauge bars on load
+setTimeout(() => {
+  document.querySelectorAll('.gauge-fill').forEach(el => {
+    const w = el.style.width;
+    el.style.width = '0%';
+    setTimeout(() => el.style.width = w, 100);
+  });
+}, 300);
+</script>
+</body>
+</html>
